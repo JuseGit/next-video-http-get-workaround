@@ -5,7 +5,7 @@ import { getVideoConfig } from './config.js';
 
 // App Router
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
+  const { searchParams } = new URL(request.url);
   const url = searchParams.get('url');
   const { status, data } = await getRequest(url);
   // @ts-ignore - Response.json() is only valid from TypeScript 5.2
@@ -22,7 +22,6 @@ export async function POST(request: Request) {
 
 // Pages Router
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-
   if (req.method === 'POST') {
     const { status, data } = await postRequest(String(req.body.url));
     res.status(status).json(data);
@@ -37,7 +36,7 @@ async function getRequest(url?: string | null) {
   if (!url) {
     return {
       status: 400,
-      data: { error: 'url parameter is required' }
+      data: { error: 'url parameter is required' },
     };
   }
 
@@ -45,24 +44,16 @@ async function getRequest(url?: string | null) {
   try {
     asset = await getAsset(url);
   } catch {
+    asset = await createAsset(url);
 
-    // In dev mode we try to create the asset if it doesn't exist on a GET request.
-    const isDevMode = process.env.NODE_ENV === 'development';
+    if (asset) {
+      const videoConfig = await getVideoConfig();
+      await callHandler('request.video.added', asset, videoConfig);
 
-    if (isDevMode) {
-      asset = await createAsset(url);
-
-      if (asset) {
-        const videoConfig = await getVideoConfig();
-        await callHandler('request.video.added', asset, videoConfig);
-
-        return { status: 200, data: asset };
-      } else {
-        return { status: 500, data: { error: 'could not create asset' } };
-      }
+      return { status: 200, data: asset };
+    } else {
+      return { status: 500, data: { error: 'could not create asset' } };
     }
-
-    return { status: 404, data: { error: 'asset not found' } };
   }
 
   return { status: 200, data: asset };
@@ -72,7 +63,7 @@ async function postRequest(url?: string | null) {
   if (!url) {
     return {
       status: 400,
-      data: { error: 'url parameter is required' }
+      data: { error: 'url parameter is required' },
     };
   }
 
